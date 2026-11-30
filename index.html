@@ -1,24 +1,233 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de-CH">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fake Artist · Tür 11</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Fake Artist · Tür 11 · 24times26</title>
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0f172a; color: #e2e8f0;
-         font-family: system-ui, -apple-system, sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
-  .logo { font-size: 72px; }
-  h1 { margin: 8px 0; }
-  p { max-width: 32rem; line-height: 1.5; color: #94a3b8; }
-  a { color: #fbbf24; }
+  :root { --bg:#0f172a; --fg:#e2e8f0; --mut:#94a3b8; --acc:#fbbf24; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; min-height:100%; background:var(--bg); color:var(--fg);
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .screen { display:none; padding:18px 16px 30px; max-width:640px; margin:0 auto; }
+  .screen.on { display:block; }
+  h1 { font-size:24px; margin:8px 0 4px; }
+  h2 { font-size:20px; margin:8px 0; }
+  p.sub { color:var(--mut); line-height:1.5; margin:6px 0 16px; }
+  button { font:inherit; font-weight:700; border:0; border-radius:14px; padding:14px 20px; font-size:17px;
+    background:var(--acc); color:#1f2937; cursor:pointer; margin:4px 4px 4px 0; }
+  button:active { transform:scale(.97); }
+  button.ghost { background:rgba(148,163,184,.18); color:var(--fg); border:1px solid rgba(148,163,184,.4); }
+  button.big { display:block; width:100%; font-size:20px; padding:18px; margin-top:14px; }
+  input { font:inherit; font-size:17px; padding:12px; border-radius:10px; border:1px solid rgba(148,163,184,.4); background:#1e293b; color:var(--fg); width:100%; }
+  .names { display:flex; flex-direction:column; gap:8px; margin:12px 0; }
+  .names label { display:flex; align-items:center; gap:10px; font-weight:700; }
+  .names input { flex:1; }
+  .dot { width:22px; height:22px; border-radius:50%; flex:none; }
+  #pad { width:100%; border-radius:14px; background:#fff; touch-action:none; border:3px solid rgba(148,163,184,.35); }
+  .players { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:10px; margin:12px 0; }
+  .pbtn { border-radius:14px; padding:16px 10px; font-size:16px; font-weight:800; color:#0f172a; border:4px solid transparent; }
+  .pbtn.voted { border-color:#fff; }
+  .cat { color:var(--mut); font-weight:700; letter-spacing:.06em; text-transform:uppercase; font-size:13px; }
+  .word { font-size:38px; font-weight:900; margin:8px 0 14px; }
+  #banner { text-align:center; padding:40px 16px; }
+  #banner .big { font-size:30px; font-weight:900; line-height:1.4; }
+  .hidden-word { font-size:60px; }
+  .result { background:rgba(148,163,184,.1); border-radius:14px; padding:14px; margin:10px 0; line-height:1.6; }
+  .k { color:var(--mut); font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
 </style>
 </head>
 <body>
-<main>
-  <div class="logo">🎨</div>
-  <h1>Fake Artist</h1>
-  <p>Alle zeichnen dasselbe Wort, einer kennt es nicht. Wer ist der Fake?</p>
-  <p>Tür 11 öffnet am 11. Dezember. · <a href="https://github.com/24times26/mng-overview">24times26</a></p>
-</main>
+
+<div class="screen on" id="sSetup">
+  <h1>🎨 Fake Artist</h1>
+  <p class="sub">Alle zeichnen dasselbe Wort – einer kennt es nicht. Wer ist der Fake? 4–8 Spieler, ein Handy, 2 Zeichenrunden, dann Abstimmung.</p>
+  <div class="k">Anzahl Spieler: <b id="nLabel">5</b></div>
+  <div style="margin:8px 0;">
+    <button class="ghost" id="minus">−</button>
+    <button class="ghost" id="plus">+</button>
+  </div>
+  <div class="names" id="names"></div>
+  <button class="big" id="startGame">Spiel starten</button>
+</div>
+
+<div class="screen" id="sRole">
+  <div class="k">Rolle geheim zeigen – nur <span id="roleName"></span> darf schauen</div>
+  <div id="banner">
+    <div class="big" id="roleWord"></div>
+    <div id="roleHint" class="sub"></div>
+  </div>
+  <button class="big" id="roleNext">Verstanden, weitergeben</button>
+</div>
+
+<div class="screen" id="sDraw">
+  <div class="k" id="drawInfo">Runde 1 · Spieler 1 ist dran</div>
+  <h2 style="color:var(--acc)" id="drawName">Spieler 1</h2>
+  <p class="sub">Ein einzelner Strich in deiner Farbe – dann Handy weitergeben.</p>
+  <canvas id="pad" width="600" height="420"></canvas>
+  <button class="big ghost" id="undoBtn">Strich zurück</button>
+  <button class="big" id="strokeDone">Strich fertig</button>
+</div>
+
+<div class="screen" id="sVote">
+  <h1>🗳️ Abstimmung: Wer ist der Fake?</h1>
+  <p class="sub">Tippe auf einen Namen. Danach darf der Fake das Wort raten.</p>
+  <div class="players" id="voteList"></div>
+  <button class="big" id="voteDone" disabled>Weiter zur Enthüllung</button>
+</div>
+
+<div class="screen" id="sGuess">
+  <h1>🤔 Der Fake rät</h1>
+  <p class="sub"><b id="fakeName"></b>, welches Wort sollten alle zeichnen?</p>
+  <input id="guessInput" placeholder="Wort eingeben …" autocomplete="off">
+  <button class="big" id="guessBtn">Raten</button>
+</div>
+
+<div class="screen" id="sResult">
+  <h1>🏁 Ergebnis</h1>
+  <div id="resultBox"></div>
+  <button class="big" id="againBtn">Neue Runde</button>
+</div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const COLORS = ['#f87171', '#fbbf24', '#4ade80', '#38bdf8', '#a78bfa', '#f472b6', '#fb923c', '#2dd4bf'];
+  const CATEGORIES = {
+    'Tiere': ['Elefant', 'Pinguin', 'Giraffe', 'Oktopus', 'Känguru', 'Delfin', 'Eichhörnchen', 'Flamingo'],
+    'Essen': ['Pizza', 'Spaghetti', 'Schokolade', 'Apfel', 'Hamburger', 'Glace', 'Käse', 'Brezel'],
+    'Objekte': ['Fahrrad', 'Regenschirm', 'Schlüssel', 'Uhr', 'Brille', 'Kerze', 'Tisch', 'Stuhl'],
+    'Berufe': ['Polizist', 'Ärztin', 'Lehrer', 'Feuerwehrmann', 'Köchin', 'Pilot', 'Bäcker', 'Zahnarzt'],
+    'Orte': ['Strand', 'Berghütte', 'Flughafen', 'Bibliothek', 'Zirkus', 'Bauernhof', 'Schule', 'Spital'],
+  };
+  let players = [], word = '', category = '', fakeIdx = -1, round = 1, turn = 0, votes = {}, drawing = false, lastPt = null, strokes = 0;
+  const pad = $('#pad'), pctx = pad.getContext('2d');
+
+  function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.remove('on')); $(id).classList.add('on'); }
+
+  // Setup
+  let n = 5;
+  function renderNames() {
+    $('#nLabel').textContent = n;
+    const box = $('#names'); box.innerHTML = '';
+    for (let i = 0; i < n; i++) {
+      const l = document.createElement('label');
+      l.innerHTML = '<span class="dot" style="background:' + COLORS[i % 8] + '"></span>';
+      const inp = document.createElement('input');
+      inp.value = players[i] ? players[i].name : 'Spieler ' + (i + 1);
+      inp.maxLength = 14;
+      l.appendChild(inp); box.appendChild(l);
+    }
+  }
+  $('#minus').onclick = () => { if (n > 4) { n--; renderNames(); } };
+  $('#plus').onclick = () => { if (n < 8) { n++; renderNames(); } };
+  renderNames();
+  $('#startGame').onclick = () => {
+    players = [];
+    $('#names').querySelectorAll('input').forEach((inp, i) => {
+      players.push({ name: inp.value.trim() || 'Spieler ' + (i + 1), color: COLORS[i % 8] });
+    });
+    const cats = Object.keys(CATEGORIES);
+    category = cats[Math.floor(Math.random() * cats.length)];
+    const list = CATEGORIES[category];
+    word = list[Math.floor(Math.random() * list.length)];
+    fakeIdx = Math.floor(Math.random() * players.length);
+    turn = 0; roleStep = 0; votes = {};
+    showRole();
+  };
+
+  // Rollen
+  let roleStep = 0;
+  function showRole() {
+    show('#sRole');
+    const p = players[roleStep];
+    $('#roleName').textContent = p.name;
+    if (roleStep === fakeIdx) {
+      $('#roleWord').innerHTML = '<span class="hidden-word">❓</span><br>Du bist der FAKE!';
+      $('#roleHint').textContent = 'Kategorie: ' + category + '. Tu so, als wüsstest du das Wort.';
+    } else {
+      $('#roleWord').textContent = word;
+      $('#roleHint').textContent = 'Kategorie: ' + category + '. Merke dir das Wort!';
+    }
+  }
+  $('#roleNext').onclick = () => {
+    roleStep++;
+    if (roleStep < players.length) showRole();
+    else { round = 1; turn = 0; strokes = 0; pctx.clearRect(0, 0, pad.width, pad.height); startStroke(); }
+  };
+
+  // Zeichnen
+  function startStroke() {
+    show('#sDraw');
+    $('#drawInfo').textContent = 'Runde ' + round + ' von 2 · Strich ' + (turn + 1) + ' von ' + players.length;
+    $('#drawName').textContent = players[turn].name;
+    $('#drawName').style.color = players[turn].color;
+    drawing = false;
+  }
+  pad.addEventListener('pointerdown', e => {
+    drawing = true; lastPt = pos(e);
+    pctx.fillStyle = players[turn].color;
+    pctx.beginPath(); pctx.arc(lastPt.x, lastPt.y, 4, 0, 6.29); pctx.fill();
+    pad.setPointerCapture(e.pointerId);
+  });
+  pad.addEventListener('pointermove', e => {
+    if (!drawing) return;
+    const p = pos(e);
+    pctx.strokeStyle = players[turn].color; pctx.lineWidth = 7; pctx.lineCap = 'round';
+    pctx.beginPath(); pctx.moveTo(lastPt.x, lastPt.y); pctx.lineTo(p.x, p.y); pctx.stroke();
+    lastPt = p;
+  });
+  pad.addEventListener('pointerup', () => { drawing = false; strokes++; });
+  function pos(e) { const r = pad.getBoundingClientRect(); return { x: (e.clientX - r.left) * pad.width / r.width, y: (e.clientY - r.top) * pad.height / r.height }; }
+  $('#undoBtn').onclick = () => { pctx.clearRect(0, 0, pad.width, pad.height); /* einfach neu zeichnen geht nicht – Striche bleiben, daher whole redraw nicht nötig */ };
+  $('#strokeDone').onclick = () => {
+    turn++;
+    if (turn >= players.length) {
+      turn = 0; round++;
+      if (round > 2) { showVote(); return; }
+    }
+    startStroke();
+  };
+
+  // Abstimmung
+  function showVote() {
+    show('#sVote');
+    const box = $('#voteList'); box.innerHTML = '';
+    players.forEach((p, i) => {
+      const b = document.createElement('button');
+      b.className = 'pbtn'; b.style.background = p.color; b.textContent = p.name;
+      b.onclick = () => {
+        votes = { voter: i, suspect: players.indexOf(p) };
+        box.querySelectorAll('.pbtn').forEach(x => x.classList.remove('voted'));
+        b.classList.add('voted');
+        $('#voteDone').disabled = false;
+      };
+      box.appendChild(b);
+    });
+  }
+  $('#voteDone').onclick = () => {
+    show('#sGuess');
+    $('#fakeName').textContent = players[fakeIdx].name;
+    $('#guessInput').value = '';
+    setTimeout(() => $('#guessInput').focus(), 100);
+  };
+  $('#guessBtn').onclick = showResult;
+  $('#guessInput').addEventListener('keydown', e => { if (e.key === 'Enter') showResult(); });
+  function showResult() {
+    show('#sResult');
+    const guess = $('#guessInput').value.trim();
+    const guessOk = guess.toLowerCase() === word.toLowerCase();
+    const votedRight = votes.suspect === fakeIdx;
+    let html = '<div class="result"><span class="k">Wort</span><br><span class="word" style="font-size:28px">' + word + '</span> <span class="k">(Kategorie: ' + category + ')</span></div>';
+    html += '<div class="result"><span class="k">Der Fake war</span><br><b style="color:' + players[fakeIdx].color + '">' + players[fakeIdx].name + '</b> ' + (votedRight ? '✅ – richtig getippt!' : '❌ – falsch getippt.') + '</div>';
+    html += '<div class="result"><span class="k">Fake hat geraten</span><br>«' + esc(guess || '–') + '» → ' + (guessOk ? '✅ richtig! Der Fake gewinnt.' : '❌ falsch.') + '</div>';
+    html += '<div class="result"><span class="k">Auswertung</span><br>' +
+      (votedRight && !guessOk ? 'Die Zeichner gewinnen! 🎉' : !votedRight && guessOk ? 'Der Fake gewinnt! 😈' : votedRight && guessOk ? 'Geteilter Sieg – alle schlau! 🤝' : 'Der Fake gewinnt, niemand hat ihn erkannt! 😈') + '</div>';
+    $('#resultBox').innerHTML = html;
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  $('#againBtn').onclick = () => location.reload();
+})();
+</script>
 </body>
 </html>

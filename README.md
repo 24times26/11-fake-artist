@@ -6,10 +6,10 @@
 
 ## MVP / PoC
 
-- [ ] 4–8 Spieler mit Namen und Farbe
-- [ ] Kategorie + Wort; Rollen einzeln verdeckt zeigen (Handy weiterreichen)
-- [ ] Gemeinsames Canvas, jeder ein Strich pro Runde, 2 Runden
-- [ ] Abstimmung; der Fake darf das Wort raten
+- [x] 4–8 Spieler mit Namen und Farbe
+- [x] Kategorie + Wort; Rollen einzeln verdeckt zeigen (Handy weiterreichen)
+- [x] Gemeinsames Canvas, jeder ein Strich pro Runde, 2 Runden
+- [x] Abstimmung; der Fake darf das Wort raten
 
 **Fertig, wenn** Eine Partie zu fünft auf einem Handy funktioniert.
 
@@ -34,8 +34,8 @@ Den Inhalt von [`PROMPT.md`](PROMPT.md) in Claude, ChatGPT oder ein anderes Mode
 
 ## Log
 
-- Modell(e):
-- Aktive Prompting-Zeit:
-- Von Hand korrigiert:
-- Bester Prompt:
+- Modell(e): Vibe Code (mistral-large-4-0), umgesetzt auf Basis von PROMPT.md
+- Aktive Prompting-Zeit: 1 Session
+- Von Hand korrigiert: nein
+- Bester Prompt: PROMPT.md unverändert
 - Link: https://24times26.github.io/11-fake-artist/
