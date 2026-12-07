@@ -1,6 +1,6 @@
 # 🎨 Fake Artist
 
-**Tür 11** im App-Adventskalender [24times26](https://github.com/24times26/mng-overview) · Freitag, 11. Dezember 2026 · Minigame
+**Tür 20** im App-Adventskalender [24times26](https://github.com/24times26/mng-overview) · Sonntag, 20. Dezember 2026 · Minigame
 
 > Alle zeichnen dasselbe Wort, einer kennt es nicht. Wer ist der Fake?
 
