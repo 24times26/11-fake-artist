@@ -1,8 +1,8 @@
-# 🎨 Fake Artist
+# 🎨 Fake Artist · Die gefälschte Weihnachtskarte
 
 **Tür 20** im App-Adventskalender [24times26](https://github.com/24times26/mng-overview) · Sonntag, 20. Dezember 2026 · Minigame
 
-> Alle zeichnen dasselbe Wort, einer kennt es nicht. Wer ist der Fake?
+> Ihr zeichnet gemeinsam eine Weihnachtskarte. Eine Person kennt das Motiv nicht und muss sich mit einem überzeugenden Strich durchmogeln. Am Ende habt ihr ein Bild, das ihr verschicken könnt.
 
 ## MVP / PoC
 
@@ -15,10 +15,16 @@
 
 ## Optionale Ziel-Funktionen
 
-- [ ] Wortlisten auf DE, FR und IT
-- [ ] Punktestand über mehrere Runden
-- [ ] Zeichnung speichern
-- [ ] Timer pro Strich
+- [x] Geheime Briefumschläge für Rollen und Abstimmung
+- [x] Zeitraffer «Der verdächtige Strich» mit Lupe pro Person
+- [x] Geheime Einzelabstimmung mit Auszählung
+- [x] Letzte Chance: Der erwischte Fake rät das Motiv
+- [x] Familienmodus (einfache Motive) und Profi-Modus (Szenen)
+- [x] Weihnachtspost: Rahmen, Briefmarke, Gruss, Bild teilen oder speichern
+- [x] Varianten: Fast gleich, Doppelagent, Blindstart
+- [x] Punktestand über mehrere Runden
+- [x] Timer pro Strich (nur Profi)
+- [ ] Wortlisten auf FR und IT
 
 ## Rahmen
 
@@ -38,4 +44,5 @@ Den Inhalt von [`PROMPT.md`](PROMPT.md) in Claude, ChatGPT oder ein anderes Mode
 - Aktive Prompting-Zeit: 1 Session
 - Von Hand korrigiert: nein
 - Bester Prompt: PROMPT.md unverändert
+- Redesign 19.12. mit Claude: «Die gefälschte Weihnachtskarte» für junge Zeichnerinnen und Zeichner
 - Link: https://24times26.github.io/11-fake-artist/
