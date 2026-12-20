@@ -117,6 +117,13 @@
     background:rgba(21,18,31,.55); -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px); color:var(--fg); border:0; width:100%; cursor:pointer; font:inherit; }
   .passov .big { font-weight:800; font-size:clamp(1.7rem,8vw,2.4rem); letter-spacing:-.03em; text-align:center; padding:0 16px; }
   .passov .small { color:var(--mut); font-weight:600; }
+  .ink-meter { display:grid; gap:5px; margin:6px auto 10px; width:min(100%, calc((100dvh - 286px) * .8)); min-width: min(100%, 240px); }
+  .ink-label { display:flex; justify-content:space-between; align-items:center; font-size:.78rem; font-weight:800; color:var(--mut); }
+  .ink-track { height:12px; border:1px solid rgba(255,255,255,.22); border-radius:999px; background:rgba(255,255,255,.09); overflow:hidden; }
+  .ink-fill { height:100%; width:100%; border-radius:999px; background:var(--pen-color,var(--sun)); box-shadow:inset 0 -3px 0 rgba(0,0,0,.18); }
+  #sDraw .paper { width:min(100%, calc((100dvh - 286px) * .8)); min-width:min(100%,240px); outline:1px solid rgba(255,255,255,.12); }
+  .turn > div:not(.timer) { min-width:0; }
+  .turn .who { overflow-wrap:anywhere; }
   .tools { display:flex; gap:10px; margin-top:12px; }
   .tools .btn { flex:1; }
 
@@ -185,7 +192,7 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <span class="door">Tür 20 · 4. Advent · 24times26</span>
+    <span class="door">Tür 20 · 24times26</span>
     <button class="mini" id="quit" hidden>✕ Abbrechen</button>
   </header>
 
@@ -193,7 +200,7 @@
   <section class="screen on" id="sSetup">
     <div class="kicker">Zeichenspiel für 3–8 · ein Handy</div>
     <h1>Die <span class="mark">gefälschte</span> Weihnachts&shy;karte</h1>
-    <p class="lead">Ihr zeichnet gemeinsam eine Weihnachtskarte, Strich für Strich. Eine Person kennt das Motiv nicht und muss sich durchmogeln. Am Ende habt ihr ein Bild, das ihr wirklich verschicken könnt.</p>
+    <p class="lead">Zeichnet gemeinsam eine Weihnachtskarte. Wer kennt das Motiv wirklich und wer mogelt sich durch?</p>
 
     <div class="card">
       <p class="label">Wer zeichnet mit?</p>
@@ -241,7 +248,7 @@
       <summary>So geht's</summary>
       <ol>
         <li>Das Handy geht reihum. Jede Person öffnet ihren Umschlag allein: Darin steht das Motiv oder die geheime Fake-Rolle.</li>
-        <li>Alle zeichnen nacheinander je einen einzigen Strich auf dieselbe Karte.</li>
+        <li>Alle zeichnen nacheinander je einen einzigen Strich auf dieselbe Karte. Der Farbvorrat begrenzt die Strichlänge auf 40 % der Blattbreite. Bis zur Übergabe kannst du deinen Strich rückgängig machen.</li>
         <li>Der Zeitraffer zeigt die Karte Strich für Strich. Wer hat beim Rentier plötzlich Räder gezeichnet?</li>
         <li>Alle stimmen verdeckt ab. Wird der Fake erwischt, darf er noch das Motiv raten.</li>
         <li>Zum Schluss wird die Karte zur Weihnachtspost.</li>
@@ -276,12 +283,16 @@
       </div>
       <div class="timer" id="timer" hidden><span id="timerTxt"></span></div>
     </div>
+    <div class="ink-meter">
+      <div class="ink-label"><span>✏️ Farb-Vorrat</span><span id="inkPct">100 %</span></div>
+      <div class="ink-track" id="inkTrack" role="progressbar" aria-label="Verbleibende Farbe" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div class="ink-fill" id="inkFill"></div></div>
+    </div>
     <div class="paper" id="padWrap">
       <canvas id="pad" aria-label="Zeichenfläche"></canvas>
       <button class="passov" id="passOv"><span class="small">Gib den Stift an</span><span class="big" id="passName"></span><span class="small">Tippe, wenn du bereit bist</span></button>
     </div>
     <div class="tools">
-      <button class="btn ghost" id="undo" disabled>↺ Nochmal</button>
+      <button class="btn ghost" id="undo" disabled>↶ Rückgängig</button>
       <button class="btn" id="done" disabled>Fertig ✓</button>
     </div>
     <p class="hint" id="drawHint">Ein einziger Strich: Finger aufsetzen, zeichnen, loslassen.</p>
@@ -499,7 +510,9 @@
   };
 
   // ---------- Umschläge ----------
+  let envelopeVersion = 0;
   function envelope(o) {
+    const version = ++envelopeVersion;
     show('sEnv');
     $('envKicker').textContent = o.kicker; $('envTitle').textContent = o.title;
     $('envTo').textContent = o.to; $('envTo').style.color = o.color || '#2a2440';
@@ -511,12 +524,13 @@
       if (opened) return; opened = true; buzz(15);
       env.classList.add('open');
       setTimeout(() => {
+        if (version !== envelopeVersion || !$('sEnv').classList.contains('on')) return;
         env.hidden = true;
         const note = document.createElement('div'); note.className = 'note';
         $('noteBox').appendChild(note); o.content(note);
         $('envHint').textContent = o.afterHint || '';
         btn.textContent = o.closeLabel; btn.disabled = !!o.lockClose;
-        btn.onclick = () => o.onClose(note);
+        btn.onclick = () => { o.onClose(note); if (version === envelopeVersion) $('noteBox').innerHTML = ''; };
       }, 450);
     };
     env.onclick = open; btn.onclick = open;
@@ -600,7 +614,15 @@
 
   // ---------- Zeichnen ----------
   const pad = $('pad'), pctx = pad.getContext('2d');
-  let cur = null, committed = false, ready = false, tLeft = 0, tTimer = 0;
+  // Measure path length in logical sheet widths (portrait sheet 4:5).
+  const INK_LIMIT = .4, PAPER_RATIO = 5 / 4;
+  let inkLeft = INK_LIMIT, cur = null, committed = false, ready = false, tLeft = 0, tTimer = 0;
+  function updateInk() {
+    const pct = Math.ceil(clamp(inkLeft / INK_LIMIT, 0, 1) * 100);
+    $('inkPct').textContent = pct + ' %';
+    $('inkFill').style.width = pct + '%';
+    $('inkTrack').setAttribute('aria-valuenow', pct);
+  }
   function startDrawing() { G.step = 0; turn(); }
   function turn() {
     show('sDraw');
@@ -611,9 +633,11 @@
     $('passName').textContent = nm(p);
     $('passOv').hidden = false;
     committed = false; cur = null; ready = false;
+    inkLeft = INK_LIMIT;
+    $('inkTrack').style.setProperty('--pen-color', color(p)); updateInk();
     $('undo').disabled = $('done').disabled = true;
     $('timer').hidden = true; clearInterval(tTimer);
-    $('drawHint').textContent = G.step === 0 ? 'Ein einziger Strich: Finger aufsetzen, zeichnen, loslassen.' : 'Ein einziger Strich. Nicht zu deutlich, nicht zu vage.';
+    $('drawHint').textContent = 'Ein Strich pro Zug. Zeichne, bis die Farbe ausgeht oder du loslässt.';
     requestAnimationFrame(redrawPad);
   }
   $('passOv').onclick = () => {
@@ -634,32 +658,54 @@
   }
   function rel(e) { const r = pad.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)]; }
   pad.addEventListener('pointerdown', e => {
-    if (!ready || committed || cur) return;
+    if (!ready || committed || cur || !e.isPrimary || e.button !== 0) return;
     const p = G.seq[G.step];
     cur = { p, color: color(p), pts: [[...rel(e), 0]], t0: performance.now() };
     try { pad.setPointerCapture(e.pointerId); } catch {}
     cur.id = e.pointerId; redrawPad();
   });
+  function extendStroke(e) {
+    if (!cur || e.pointerId !== cur.id) return;
+    const q = rel(e), last = cur.pts[cur.pts.length - 1];
+    const dx = q[0] - last[0], dy = q[1] - last[1];
+    const distance = Math.hypot(dx, dy * PAPER_RATIO);
+    if (!distance) return;
+    if (distance < .001 && distance < inkLeft && e.type !== 'pointerup') return;
+    const fraction = Math.min(1, inkLeft / distance);
+    cur.pts.push([last[0] + dx * fraction, last[1] + dy * fraction, performance.now() - cur.t0]);
+    inkLeft = Math.max(0, inkLeft - distance * fraction);
+    if (inkLeft < 1e-9) { inkLeft = 0; endStroke(); }
+  }
   pad.addEventListener('pointermove', e => {
     if (!cur || e.pointerId !== cur.id) return;
-    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-    for (const ev of evs) {
-      const q = rel(ev), last = cur.pts[cur.pts.length - 1];
-      if (Math.hypot(q[0] - last[0], q[1] - last[1]) > .003) cur.pts.push([q[0], q[1], performance.now() - cur.t0]);
-    }
-    redrawPad();
+    for (const ev of e.getCoalescedEvents?.() || []) extendStroke(ev);
+    extendStroke(e);
+    updateInk(); redrawPad();
   });
   function endStroke() {
     if (!cur) return;
     delete cur.id; delete cur.t0;
     G.strokes.push(cur); cur = null; committed = true;
     $('undo').disabled = false; $('done').disabled = false;
-    redrawPad();
+    $('drawHint').textContent = inkLeft === 0 ? 'Farbe aufgebraucht! Übergib den Stift oder versuche es nochmals.' : 'Strich fertig. Du kannst ihn noch rückgängig machen.';
+    updateInk(); redrawPad();
   }
-  pad.addEventListener('pointerup', e => { if (cur && e.pointerId === cur.id) endStroke(); });
-  pad.addEventListener('pointercancel', e => { if (cur && e.pointerId === cur.id) { cur = null; redrawPad(); } });
-  $('undo').onclick = () => { if (!committed) return; G.strokes.pop(); committed = false; $('undo').disabled = $('done').disabled = true; redrawPad(); };
-  $('done').onclick = nextTurn;
+  pad.addEventListener('pointerup', e => { if (cur && e.pointerId === cur.id) { extendStroke(e); endStroke(); } });
+  function cancelStroke(e) {
+    if (cur && e.pointerId === cur.id) {
+      cur = null; inkLeft = INK_LIMIT; updateInk(); redrawPad();
+    }
+  }
+  pad.addEventListener('pointercancel', cancelStroke);
+  pad.addEventListener('lostpointercapture', cancelStroke);
+  $('undo').onclick = () => {
+    if (!ready || !committed) return;
+    G.strokes.pop(); committed = false; inkLeft = INK_LIMIT;
+    $('undo').disabled = $('done').disabled = true;
+    $('drawHint').textContent = 'Dein Strich wurde gelöscht. Du hast wieder den vollen Farbvorrat.';
+    updateInk(); redrawPad();
+  };
+  $('done').onclick = () => { if (ready && committed) nextTurn(); };
   function nextTurn() {
     clearInterval(tTimer); ready = false;
     G.step++;
@@ -766,8 +812,9 @@
       d.innerHTML = `<span class="n">${esc(label)}</span><span class="track"><span class="fill" style="background:${col}"></span></span><b>0</b>`;
       bars.appendChild(d); els.set(c, d);
     });
-    const ballots = shuffle(G.votes); let k = 0;
+    const ballots = shuffle(G.votes), game = G; let k = 0;
     const step = () => {
+      if (G !== game || !$('sTally').classList.contains('on')) return;
       if (k >= ballots.length) return finishTally(counts, els);
       const v = ballots[k++]; counts.set(v, counts.get(v) + 1);
       const d = els.get(v); d.querySelector('b').textContent = counts.get(v);
