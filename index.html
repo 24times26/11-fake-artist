@@ -17,6 +17,7 @@
     --hand:'Caveat','Segoe Print','Bradley Hand',cursive;
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  button { touch-action:manipulation; }
   [hidden] { display:none !important; }
   html,body { margin:0; min-height:100%; background:var(--ink); color:var(--fg); font-family:var(--display); }
   body::before { content:''; position:fixed; inset:0; z-index:-1; pointer-events:none;
@@ -659,6 +660,7 @@
   function rel(e) { const r = pad.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)]; }
   pad.addEventListener('pointerdown', e => {
     if (!ready || committed || cur || !e.isPrimary || e.button !== 0) return;
+    e.preventDefault();
     const p = G.seq[G.step];
     cur = { p, color: color(p), pts: [[...rel(e), 0]], t0: performance.now() };
     try { pad.setPointerCapture(e.pointerId); } catch {}
@@ -698,14 +700,28 @@
   }
   pad.addEventListener('pointercancel', cancelStroke);
   pad.addEventListener('lostpointercapture', cancelStroke);
-  $('undo').onclick = () => {
+  function undoStroke() {
     if (!ready || !committed) return;
     G.strokes.pop(); committed = false; inkLeft = INK_LIMIT;
     $('undo').disabled = $('done').disabled = true;
     $('drawHint').textContent = 'Dein Strich wurde gelöscht. Du hast wieder den vollen Farbvorrat.';
     updateInk(); redrawPad();
-  };
-  $('done').onclick = () => { if (ready && committed) nextTurn(); };
+  }
+  function confirmStroke() { if (ready && committed) nextTurn(); }
+  // A touch release inside a tool activates it even after a captured drawing gesture.
+  // The action disables the button, so a subsequent compatibility click is harmless.
+  function toolAction(id, action) {
+    const button = $(id);
+    button.onclick = action;
+    button.addEventListener('pointerup', e => {
+      if (e.pointerType !== 'touch' || !e.isPrimary || button.disabled) return;
+      const r = button.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+      action();
+    });
+  }
+  toolAction('undo', undoStroke);
+  toolAction('done', confirmStroke);
   function nextTurn() {
     clearInterval(tTimer); ready = false;
     G.step++;
